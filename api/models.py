@@ -101,6 +101,27 @@ class PaperSummaryResponse(BaseModel):
     title: str
     summary: str
 
+class PaperQuestionRequest(BaseModel):
+    arxiv_id: str
+    question: str
+    limit: int = 5
+
+
+class PaperQuestionSource(BaseModel):
+    rank: int
+    arxiv_id: str
+    chunk_id: int
+    chunk_index: int
+    section: str | None = None
+    similarity: float
+
+
+class PaperQuestionResponse(BaseModel):
+    arxiv_id: str
+    query: str
+    answer: str
+    sources: list[PaperQuestionSource]
+    retrieved_count: int
 
 # Analysis Management
 

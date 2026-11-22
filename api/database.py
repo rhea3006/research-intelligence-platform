@@ -693,6 +693,57 @@ def insert_paper_chunks(arxiv_id, chunks):
         cursor.close()
         conn.close()
 
+
+def replace_paper_chunks(arxiv_id, chunks):
+    """
+    Atomically replace all cached chunks for one paper.
+
+    If insertion fails, the transaction rolls back so the
+    existing chunks remain intact.
+    """
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    try:
+        cursor.execute(
+            "DELETE FROM paper_chunks WHERE arxiv_id = %s",
+            (arxiv_id,),
+        )
+
+        for chunk in chunks:
+            cursor.execute(
+                """
+                INSERT INTO paper_chunks (
+                    arxiv_id,
+                    chunk_index,
+                    section_chunk_index,
+                    section,
+                    text
+                )
+                VALUES (%s, %s, %s, %s, %s)
+                """,
+                (
+                    arxiv_id,
+                    chunk["chunk_index"],
+                    chunk["section_chunk_index"],
+                    chunk["section"],
+                    chunk["text"],
+                ),
+            )
+
+        conn.commit()
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        cursor.close()
+        conn.close()
+
+
+
 def get_chunks_for_embedding(arxiv_id=None):
     """
     Return paper chunks that do not have embeddings yet.
@@ -769,7 +820,7 @@ def update_chunk_embedding(chunk_id, embedding):
 
 def semantic_chunk_search(
     query_embedding,
-    limit=5,
+    limit=20,
     arxiv_id=None,
 ):
     """
@@ -795,7 +846,9 @@ def semantic_chunk_search(
                     ) AS similarity
                 FROM paper_chunks
                 WHERE embedding_vector IS NOT NULL
-                  AND arxiv_id = %s
+                AND arxiv_id = %s
+                AND section NOT IN ('Front Matter','REFERENCES','ACKNOWLEDGMENTS',
+                'ACKNOWLEDGEMENTS','APPENDIX')
                 ORDER BY embedding_vector <=> %s::vector
                 LIMIT %s
                 """,
@@ -816,19 +869,16 @@ def semantic_chunk_search(
                     section_chunk_index,
                     section,
                     text,
-                    1 - (
-                        embedding_vector <=> %s::vector
-                    ) AS similarity
+                    1 - (embedding_vector <=> %s::vector) 
+                AS similarity
                 FROM paper_chunks
-                WHERE embedding_vector IS NOT NULL
+                WHERE embedding_vector IS NOT NULL 
+                AND section NOT IN ('Front Matter','REFERENCES',
+                'ACKNOWLEDGMENTS','ACKNOWLEDGEMENTS','APPENDIX')
                 ORDER BY embedding_vector <=> %s::vector
                 LIMIT %s
                 """,
-                (
-                    query_embedding,
-                    query_embedding,
-                    limit,
-                ),
+                (query_embedding,query_embedding,limit,),
             )
 
         return cursor.fetchall()
