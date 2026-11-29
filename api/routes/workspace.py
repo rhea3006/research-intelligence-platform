@@ -7,7 +7,9 @@ from api.models import (WorkspaceAnalysisRequest,WorkspaceAnalysisResponse,
                         PaperQuestionRequest,PaperQuestionResponse,)
 from api.services.rag_service import answer_question
 from api.database import get_paper_by_id
+import logging
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -92,7 +94,12 @@ def ask_paper_question(
         raise
 
     except Exception:
-        raise HTTPException(
-            status_code=502,
-            detail="Unable to generate an answer at this time.",
+        logger.exception(
+            "Paper Q&A failed for arxiv_id=%s",
+            request.arxiv_id,
         )
+
+    raise HTTPException(
+        status_code=502,
+        detail="Unable to generate an answer at this time.",
+    )
