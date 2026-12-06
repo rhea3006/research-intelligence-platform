@@ -2,7 +2,7 @@ from api.database import semantic_chunk_search
 from clients.embedding_client import generate_embedding
 
 
-DEFAULT_MIN_SIMILARITY = 0.45
+DEFAULT_MIN_SIMILARITY = 0.30
 RETRIEVAL_CANDIDATE_MULTIPLIER = 4
 
 
